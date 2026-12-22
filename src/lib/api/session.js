@@ -11,9 +11,9 @@ export const getUser = async () => {
 
 export const roleValidator = async (role) => {
   const user = await getUser();
-  console.log(role, user?.role);
+  const currentRole = user?.role || 'attendee';
 
-  if (!user || user.role !== role) {
+  if (!user || currentRole !== role) {
     redirect('/unauthorized');
   }
 };
