@@ -1,7 +1,6 @@
-import Navbar from "@/components/Navbar";
 import "./globals.css";
-import Footer from "@/components/Footer";
 import { Toaster } from "react-hot-toast";
+
 export const metadata = {
   title: "Tixora | Premium Event Discovery & Ticket Booking Platform",
   description:

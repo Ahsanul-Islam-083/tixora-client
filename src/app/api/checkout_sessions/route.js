@@ -4,29 +4,57 @@ import { headers } from 'next/headers';
 import { stripe } from '../../../lib/stripe';
 import { getUser } from '@/lib/api/session';
 
+const errorResponse = (code, message, status) =>
+  NextResponse.json({ code, message }, { status });
+
 export async function POST(req) {
   try {
+    const user = await getUser();
+
+    if (!user) {
+      return errorResponse(
+        'UNAUTHORIZED',
+        'Please sign in to continue to checkout.',
+        401
+      );
+    }
+
+    if (user.isBlocked) {
+      return errorResponse(
+        'ACCOUNT_BLOCKED',
+        'Your account has been blocked by an administrator.',
+        403
+      );
+    }
+
     const headersList = await headers();
     const origin = headersList.get('origin');
     const body = await req.json();
     const { type } = body;
+    const currentRole = user.role || 'attendee';
+    const isSubscription = type === 'subscription';
 
-    // console.log(body);
+    if (isSubscription && currentRole !== 'organizer') {
+      return errorResponse(
+        'FORBIDDEN_ROLE',
+        'Only organizer accounts can upgrade to premium.',
+        403
+      );
+    }
 
-    const user = await getUser();
-    // const paymentData = {
-    //     type: "booking",
-    //     totalAmount,
-    //     eventId,
-    //     eventTitle,
-    //     quantity,
-    //   }
+    if (!isSubscription && currentRole !== 'attendee') {
+      return errorResponse(
+        'FORBIDDEN_ROLE',
+        'Only attendee accounts can book event tickets.',
+        403
+      );
+    }
+
     let lineObj;
     let metaObj = {};
 
-    if (type == 'subscription') {
+    if (isSubscription) {
       lineObj = {
-        // Provide the exact Price ID (for example, price_1234) of the product you want to sell
         price: 'price_1TgpUbKExS1h0fIImDNtiaU2',
         quantity: 1,
       };
@@ -41,7 +69,6 @@ export async function POST(req) {
         },
         quantity: body?.quantity,
       };
-      //   console.log(user?.email, user?.id, body?.eventId, type, body?.eventTitle, body?.ticketPrice);
 
       metaObj = {
         email: user?.email || '',
@@ -52,29 +79,37 @@ export async function POST(req) {
         amount: parseFloat(body?.ticketPrice).toFixed(2) * body?.quantity,
         quantity: body?.quantity,
       };
-      //   console.log(user, type, 'from 54');
     }
 
-    const successUrl =
-      type == 'subscription'
-        ? `${origin}/dashboard/organizer/premium-success?session_id={CHECKOUT_SESSION_ID}`
-        : `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}`;
+    const successUrl = isSubscription
+      ? `${origin}/dashboard/organizer/premium-success?session_id={CHECKOUT_SESSION_ID}`
+      : `${origin}/payment-success?session_id={CHECKOUT_SESSION_ID}`;
 
-    // Create Checkout Sessions from body params.
     const session = await stripe.checkout.sessions.create({
-      customer_email: user?.email,
+      customer_email: user.email,
       line_items: [lineObj],
       metadata: metaObj,
-      mode: type === 'subscription' ? 'subscription' : 'payment',
+      mode: isSubscription ? 'subscription' : 'payment',
       success_url: successUrl,
       cancel_url: `${origin}/cancel?session_id={CHECKOUT_SESSION_ID}`,
     });
-    // console.log(session);
 
     return NextResponse.json({ url: session.url });
   } catch (err) {
-    // console.log(err);
+    if (err instanceof SyntaxError) {
+      return errorResponse('INVALID_JSON', 'Invalid request body.', 400);
+    }
 
-    return NextResponse.json({ error: err.message }, { status: err.statusCode || 500 });
+    const status = Number.isInteger(err?.statusCode) ? err.statusCode : 500;
+    return NextResponse.json(
+      {
+        code: err?.code || 'CHECKOUT_ERROR',
+        message:
+          status >= 500
+            ? 'Unable to start checkout right now. Please try again.'
+            : err?.message || 'Unable to start checkout.',
+      },
+      { status }
+    );
   }
 }

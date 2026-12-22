@@ -1,9 +1,30 @@
 export const DEFAULT_AUTH_REDIRECT = '/';
 
 const AUTH_PATHS = new Set(['/login', '/register']);
+const DASHBOARD_ROLES = ['attendee', 'organizer', 'admin'];
 
 export const getAuthRole = (role) =>
   role === 'organizer' ? 'organizer' : 'attendee';
+
+export const getDashboardPath = (role) => {
+  if (role === 'organizer' || role === 'admin') {
+    return `/dashboard/${role}`;
+  }
+
+  return '/dashboard/attendee';
+};
+
+export const getDashboardRole = (pathname) => {
+  if (typeof pathname !== 'string') return null;
+
+  return (
+    DASHBOARD_ROLES.find(
+      (role) =>
+        pathname === `/dashboard/${role}` ||
+        pathname.startsWith(`/dashboard/${role}/`)
+    ) || null
+  );
+};
 
 export const getSafeRedirect = (value, fallback = DEFAULT_AUTH_REDIRECT) => {
   if (typeof value !== 'string') return fallback;
