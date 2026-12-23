@@ -1,89 +1,182 @@
-import { baseURL } from '@/lib/api/baseUrl';
-import { stripe } from '@/lib/stripe';
-import { Button, Card, CardFooter, CardHeader } from '@heroui/react';
-import Link from 'next/link';
-import { redirect } from 'next/navigation'
-import { FaArrowRight, FaCheckCircle, FaCrown } from 'react-icons/fa';
-export default async function PremiumSuccess({ searchParams }) {
-    const { session_id } = await searchParams
-    // console.log(session_id);
+import { FaCheckCircle } from "react-icons/fa";
+import PaymentResultCard from "@/components/PaymentResultCard";
+import { confirmPremiumPayment } from "@/lib/api/payments/data";
+import { getUser } from "@/lib/api/session";
+import { buildAuthHref, getDashboardPath } from "@/lib/authRedirect";
+import { formatEventPrice } from "@/utils/eventDisplay";
+import {
+  buildPaymentPagePath,
+  getMissingSessionView,
+  getPaymentErrorView,
+  getPaymentRecoveryActions,
+  normalizeCheckoutSessionId,
+  normalizePremiumConfirmation,
+} from "@/utils/paymentResult";
 
-    if (!session_id)
-        throw new Error('Please provide a valid session_id (`cs_test_...`)')
+export const dynamic = "force-dynamic";
 
-    const session = await stripe.checkout.sessions.retrieve(session_id, {
-        expand: ['line_items', 'payment_intent']
-    })
-    console.log(session);
-    // userEmail: email,
-    // amount,
-    // transactionId,
-    // paymentStatus,
-    // paymentType,
-    // paidAt: new Date(),
-    const paymentData = {
-        userEmail: session?.customer_email,
-        transactionId: session?.subscription,
-        paymentStatus: session?.payment_status,
-        paymentType: "subscription",
-        amount: session?.amount_total / 100
+export const metadata = {
+  title: "Premium Upgrade | Tixora",
+  description:
+    "Confirm your Tixora Premium Organizer upgrade and unlock unlimited event hosting.",
+  robots: { index: false, follow: false },
+};
+
+const renderErrorState = ({
+  view,
+  dashboardHref,
+  retryHref,
+  signInHref,
+}) => {
+  const actions = getPaymentRecoveryActions({
+    view,
+    flow: "premium",
+    dashboardHref,
+    retryHref,
+    signInHref,
+  });
+
+  return (
+    <PaymentResultCard
+      tone={view.tone}
+      eyebrow={view.eyebrow}
+      title={view.title}
+      description={view.description}
+      actions={actions}
+    />
+  );
+};
+
+export default async function PremiumSuccessPage({ searchParams }) {
+  const params = (await searchParams) || {};
+  const sessionId = normalizeCheckoutSessionId(params.session_id);
+  const currentPath = buildPaymentPagePath(
+    "/dashboard/organizer/premium-success",
+    sessionId
+  );
+  const user = await getUser();
+  const dashboardHref = getDashboardPath(user?.role || "organizer");
+  const signInHref = buildAuthHref("/login", {
+    redirect: currentPath,
+    role: "organizer",
+  });
+
+  if (!sessionId) {
+    return renderErrorState({
+      view: getMissingSessionView({ flow: "premium" }),
+      dashboardHref,
+      retryHref: currentPath,
+      signInHref,
+    });
+  }
+
+  const currentRole = user?.role || "attendee";
+  let view = null;
+  let premium = null;
+
+  if (!user) {
+    view = getPaymentErrorView(
+      { status: 401, code: "UNAUTHORIZED" },
+      { flow: "premium" }
+    );
+  } else if (user.isBlocked) {
+    view = getPaymentErrorView(
+      { status: 403, code: "ACCOUNT_BLOCKED" },
+      { flow: "premium" }
+    );
+  } else if (currentRole !== "organizer") {
+    view = getPaymentErrorView(
+      { status: 403, code: "FORBIDDEN_ROLE" },
+      { flow: "premium" }
+    );
+  } else {
+    try {
+      const result = await confirmPremiumPayment(user.email, sessionId);
+      premium = normalizePremiumConfirmation(result);
+      if (!premium) {
+        console.error("Premium payment confirmation returned an invalid response.");
+        view = getPaymentErrorView(
+          { status: 500, code: "INVALID_CONFIRMATION_RESPONSE" },
+          { flow: "premium" }
+        );
+      }
+    } catch (error) {
+      view = getPaymentErrorView(error, { flow: "premium" });
+      if (view.retryable) {
+        console.error(
+          "Premium payment confirmation failed:",
+          error?.code || error?.status || "unknown"
+        );
+      }
     }
+  }
 
+  if (view || !premium || !user) {
+    return renderErrorState({
+      view:
+        view ||
+        getPaymentErrorView(
+          { status: 500, code: "INVALID_CONFIRMATION_RESPONSE" },
+          { flow: "premium" }
+        ),
+      dashboardHref,
+      retryHref: currentPath,
+      signInHref,
+    });
+  }
 
-    const res = await fetch(`${baseURL}/api/users/upgrade-premium/${session?.customer_email}`, {
-        method: "PATCH",
-        headers: {
-            "Content-Type": "application/json"
+  const details = [
+    { label: "Account", value: user.email },
+    { label: "Plan", value: "Tixora Premium Organizer" },
+    {
+      label: "Amount Paid",
+      value:
+        premium.amount === null ? "Confirmed" : formatEventPrice(premium.amount),
+      valueClass: "font-extrabold text-yellow-300",
+    },
+    {
+      label: "Transaction ID",
+      value: premium.transactionId || "Not available",
+      breakAll: true,
+      valueClass: "text-indigo-300",
+    },
+  ];
+
+  return (
+    <PaymentResultCard
+      tone="premium"
+      eyebrow="Premium Activated"
+      title="Upgrade Successful!"
+      description={`${user.email} is now a Premium Organizer.`}
+      details={details}
+      actions={[
+        {
+          label: "Go to Dashboard",
+          href: "/dashboard/organizer",
+          variant: "primary",
         },
-        body: JSON.stringify(paymentData)
-    })
-    const data = await res.json();
-    console.log(data);
-
-
-
-    return (
-        <div className="min-h-[80vh] flex items-center justify-center bg-[#080c16] px-6 py-12">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-indigo-900/20 via-slate-950 to-slate-950 -z-10" />
-
-            <Card className="w-full max-w-lg border border-white/5 bg-slate-950/70 backdrop-blur-xl shadow-2xl p-4">
-                <>
-                    <CardHeader className="flex flex-col gap-1 items-center pb-6 text-center">
-                        <div className="p-3 bg-yellow-500/10 rounded-full text-yellow-500 border border-yellow-500/20 mb-2">
-                            <FaCrown size={48} className="animate-pulse" />
-                        </div>
-                        <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-white via-yellow-200 to-yellow-500 bg-clip-text text-transparent">
-                            Upgrade Successful!
-                        </h1>
-                        <p className="text-slate-400 text-sm mt-1">
-                            {session?.customer_email} You are now a Premium Organizer.
-                        </p>
-                    </CardHeader>
-
-                    <div className="gap-6 bg-slate-900/40 p-6 rounded-2xl border border-white/5 text-center">
-                        <div className="space-y-4">
-                            <FaCheckCircle className="text-green-500 mx-auto" size={40} />
-                            <h3 className="text-white font-bold text-lg">Unlimited Hosting Unlocked</h3>
-                            <p className="text-slate-400 text-xs leading-relaxed max-w-md mx-auto">
-                                The event limit has been permanently removed from your account. You can now host unlimited events, manage ticket configurations, and track complex ticket sales stats in real time!
-                            </p>
-                        </div>
-                    </div>
-
-                    <CardFooter className="flex pt-8 justify-center">
-                        <Link href="/dashboard/organizer">
-                            <Button
-
-                                className="w-full bg-gradient-to-r from-yellow-500 to-yellow-600 text-slate-950 font-extrabold h-11 px-8 shadow-lg shadow-yellow-500/10 hover:shadow-yellow-500/20"
-                                radius="lg"
-                                endContent={<FaArrowRight />}
-                            >
-                                Go to Dashboard
-                            </Button>
-                        </Link>
-                    </CardFooter>
-                </>
-            </Card>
-        </div>
-    )
+        {
+          label: "Browse Events",
+          href: "/events",
+          variant: "secondary",
+        },
+      ]}
+    >
+      <div className="mt-6 rounded-2xl border border-yellow-500/20 bg-yellow-500/[0.04] p-5 text-center">
+        <FaCheckCircle
+          size={28}
+          aria-hidden="true"
+          className="mx-auto text-green-400"
+        />
+        <h2 className="mt-3 text-lg font-bold text-white">
+          Unlimited Hosting Unlocked
+        </h2>
+        <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-400">
+          The 3-event limit has been removed from your account. You can now host
+          unlimited events, manage ticket sales, and track performance from your
+          organizer dashboard.
+        </p>
+      </div>
+    </PaymentResultCard>
+  );
 }
