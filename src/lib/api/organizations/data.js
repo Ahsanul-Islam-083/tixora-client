@@ -1,10 +1,31 @@
-import { ApiError, serverFetch } from '../server';
+import { ApiError, serverFetch } from "../server";
+import { normalizeOrganizationRecord } from "@/utils/organization";
 
-export const myOrganization = async (email) => {
-  const result = await serverFetch(`/api/organization/${email}`);
-  console.log(result, 'my Organization');
+const INVALID_ORGANIZATION_RESPONSE = () =>
+  new ApiError(
+    "Organization response was invalid.",
+    502,
+    "INVALID_RESPONSE"
+  );
 
-  return result;
+export const getMyOrganization = async () => {
+  const result = await serverFetch("/api/organizations/my");
+
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result) ||
+    !Object.prototype.hasOwnProperty.call(result, "organization")
+  ) {
+    throw INVALID_ORGANIZATION_RESPONSE();
+  }
+
+  if (result.organization === null) return null;
+
+  const organization = normalizeOrganizationRecord(result.organization);
+  if (!organization) throw INVALID_ORGANIZATION_RESPONSE();
+
+  return organization;
 };
 
 export const fetchFeaturedOrganizations = async (limit = 4) => {
@@ -15,9 +36,9 @@ export const fetchFeaturedOrganizations = async (limit = 4) => {
 
   if (!Array.isArray(result?.organizations)) {
     throw new ApiError(
-      'Featured organizations response was invalid.',
+      "Featured organizations response was invalid.",
       502,
-      'INVALID_RESPONSE'
+      "INVALID_RESPONSE"
     );
   }
 
