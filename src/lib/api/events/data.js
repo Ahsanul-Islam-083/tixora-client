@@ -1,4 +1,4 @@
-import { serverFetch } from '../server';
+import { ApiError, serverFetch } from '../server';
 
 export const myEvents = async (email) => {
   //   console.log(email, 'email');
@@ -13,8 +13,17 @@ export const fetchEvents = async (query) => {
 
   return result;
 };
-export const fetchFeaturedEvents = async () => {
-  const result = await serverFetch(`/api/events/featured`);
+export const fetchFeaturedEvents = async (limit = 6) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  const result = await serverFetch(`/api/events/featured?${params.toString()}`);
 
-  return result;
+  if (!Array.isArray(result?.events)) {
+    throw new ApiError(
+      'Featured events response was invalid.',
+      502,
+      'INVALID_RESPONSE'
+    );
+  }
+
+  return result.events;
 };
