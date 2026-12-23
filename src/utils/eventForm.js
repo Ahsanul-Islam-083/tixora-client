@@ -101,6 +101,11 @@ export const parseEventDateInput = (value) => {
 export const getMinimumEventDateInput = (now = Date.now()) =>
   new Date(now + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+export const isEventDateInFuture = (value, now = Date.now()) => {
+  const date = parseEventDateInput(value);
+  return Boolean(date && date.getTime() > now);
+};
+
 export const buildEventCreatePayload = (values = {}) => {
   const rawDate =
     typeof values.date === "string" ? values.date.trim() : "";
@@ -123,16 +128,10 @@ export const buildEventCreatePayload = (values = {}) => {
   };
 };
 
-export const normalizeCreatedEvent = (result) => {
-  const raw = result?.event;
+export const normalizeEventRecord = (raw) => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
-  const id =
-    typeof raw._id === "string"
-      ? raw._id.trim()
-      : typeof result?.insertedId === "string"
-        ? result.insertedId.trim()
-        : "";
+  const id = typeof raw._id === "string" ? raw._id.trim() : "";
   if (!isValidEventId(id)) return null;
 
   const title = typeof raw.title === "string" ? raw.title.trim() : "";
@@ -173,7 +172,25 @@ export const normalizeCreatedEvent = (result) => {
       typeof raw.status === "string" && raw.status.trim()
         ? raw.status.trim()
         : "pending",
+    rejectionReason:
+      typeof raw.rejectionReason === "string"
+        ? raw.rejectionReason.trim()
+        : "",
   };
+};
+
+export const normalizeCreatedEvent = (result) => {
+  const raw = result?.event;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const id =
+    typeof raw._id === "string"
+      ? raw._id.trim()
+      : typeof result?.insertedId === "string"
+        ? result.insertedId.trim()
+        : "";
+
+  return normalizeEventRecord({ ...raw, _id: id });
 };
 
 export const extractEventFieldErrors = (errors) => {

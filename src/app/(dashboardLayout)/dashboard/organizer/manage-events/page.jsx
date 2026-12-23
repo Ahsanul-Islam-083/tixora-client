@@ -1,33 +1,38 @@
-
 import DashboardHeading from "@/components/DashboardHeading";
 import ManageEventClient from "./ManageEventClient";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { myEvents } from "@/lib/api/events/data";
-import { Suspense } from "react";
-import { Spinner } from "@heroui/react";
+import { getMyEventsLoadError } from "@/utils/manageEvents";
 
+export const dynamic = "force-dynamic";
 
-const ManageEvent = async () => {
-    const session = await auth.api.getSession({
-        headers: await headers()
-    })
-    const events = await myEvents(session?.user?.email)
-
-
-
-    return (
-        <div>
-            <DashboardHeading
-                title="Manage Event"
-                description="Manage event"
-            />
-            <Suspense fallback={<Spinner />}>
-                <ManageEventClient events={events} />
-            </Suspense>
-
-        </div>
-    );
+export const metadata = {
+  title: "Manage Events | Tixora",
+  description:
+    "Review approval status, update event details, and remove events hosted by your Tixora organization.",
+  robots: { index: false, follow: false },
 };
 
-export default ManageEvent;
+export default async function ManageEventsPage() {
+  let events = [];
+  let loadError = "";
+
+  try {
+    events = await myEvents();
+  } catch (error) {
+    console.error(
+      "Organizer events load failed:",
+      error?.code || error?.status || "unknown"
+    );
+    loadError = getMyEventsLoadError(error);
+  }
+
+  return (
+    <div>
+      <DashboardHeading
+        title="Manage Events"
+        description="Track approval status, update event details, and remove events you host."
+      />
+      <ManageEventClient events={events} loadError={loadError} />
+    </div>
+  );
+}

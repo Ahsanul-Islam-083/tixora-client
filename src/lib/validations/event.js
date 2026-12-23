@@ -50,26 +50,85 @@ const locationField = z
     "Select a valid location."
   );
 
-const dateField = z
+const createDateField = (requireFuture) =>
+  z
+    .string()
+    .trim()
+    .min(1, "Date is required.")
+    .superRefine((value, ctx) => {
+      if (!value) return;
+
+      const date = parseEventDateInput(value);
+      if (!date) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Enter a valid event date.",
+        });
+        return;
+      }
+
+      if (requireFuture && date.getTime() <= Date.now()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Event date must be in the future.",
+        });
+      }
+    });
+
+const dateField = createDateField(true);
+
+const updateCategoryField = z
   .string()
   .trim()
-  .min(1, "Date is required.")
+  .min(1, "Category is required.")
+  .min(2, "Category must be at least 2 characters.")
+  .max(50, "Category must be 50 characters or fewer.");
+
+const updateLocationField = z
+  .string()
+  .trim()
+  .min(1, "Location is required.")
+  .min(
+    EVENT_LIMITS.locationMin,
+    `Location must be at least ${EVENT_LIMITS.locationMin} characters.`
+  )
+  .max(
+    EVENT_LIMITS.locationMax,
+    `Location must be ${EVENT_LIMITS.locationMax} characters or fewer.`
+  );
+
+const updateCapacityField = z
+  .string()
+  .trim()
+  .min(1, "Capacity is required.")
   .superRefine((value, ctx) => {
     if (!value) return;
 
-    const date = parseEventDateInput(value);
-    if (!date) {
+    const capacity = Number(value);
+    if (!Number.isFinite(capacity)) {
       ctx.addIssue({
         code: "custom",
-        message: "Enter a valid event date.",
+        message: "Capacity must be a number.",
       });
       return;
     }
-
-    if (date.getTime() <= Date.now()) {
+    if (!Number.isInteger(capacity)) {
       ctx.addIssue({
         code: "custom",
-        message: "Event date must be in the future.",
+        message: "Capacity must be a whole number.",
+      });
+      return;
+    }
+    if (capacity < 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Capacity cannot be negative.",
+      });
+    }
+    if (capacity > EVENT_LIMITS.capacityMax) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Capacity cannot exceed ${EVENT_LIMITS.capacityMax}.`,
       });
     }
   });
@@ -151,5 +210,16 @@ export const eventSchema = z.object({
   date: dateField,
   price: priceField,
   capacity: capacityField,
+  description: descriptionField,
+});
+
+export const eventUpdateSchema = z.object({
+  title: titleField,
+  banner: bannerField,
+  category: updateCategoryField,
+  location: updateLocationField,
+  date: createDateField(false),
+  price: priceField,
+  capacity: updateCapacityField,
   description: descriptionField,
 });

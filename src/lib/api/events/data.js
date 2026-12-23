@@ -1,13 +1,20 @@
 import { ApiError, serverFetch } from '../server';
 import { isValidEventId } from '@/utils/eventDetails';
+import { normalizeMyEventsResponse } from '@/utils/manageEvents';
 
-export const myEvents = async (email) => {
-  //   console.log(email, 'email');
+export const myEvents = async () => {
+  const result = await serverFetch('/api/events/mine');
+  const events = normalizeMyEventsResponse(result);
 
-  const result = await serverFetch(`/api/events/${email}`);
-  //   console.log(result, 'my events');
+  if (!events) {
+    throw new ApiError(
+      'Events response was invalid.',
+      502,
+      'INVALID_RESPONSE'
+    );
+  }
 
-  return result;
+  return events;
 };
 export const fetchEventById = async (id) => {
   const eventId = typeof id === 'string' ? id.trim() : '';
