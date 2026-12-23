@@ -1,4 +1,5 @@
 import { ApiError, serverFetch } from '../server';
+import { normalizeOrganizerStatsResponse } from '@/utils/organizerStats';
 
 const toCount = (value) => {
   const count = Number(value);
@@ -22,4 +23,19 @@ export const fetchPublicStats = async () => {
     totalAttendees: toCount(result.stats.totalAttendees),
     ticketsSold: toCount(result.stats.ticketsSold),
   };
+};
+
+export const fetchOrganizerStats = async () => {
+  const result = await serverFetch('/api/stats/organizer');
+  const stats = normalizeOrganizerStatsResponse(result);
+
+  if (!stats) {
+    throw new ApiError(
+      'Organizer stats response was invalid.',
+      502,
+      'INVALID_RESPONSE'
+    );
+  }
+
+  return stats;
 };
