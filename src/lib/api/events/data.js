@@ -1,4 +1,5 @@
 import { ApiError, serverFetch } from '../server';
+import { isValidEventId } from '@/utils/eventDetails';
 
 export const myEvents = async (email) => {
   //   console.log(email, 'email');
@@ -8,6 +9,40 @@ export const myEvents = async (email) => {
 
   return result;
 };
+export const fetchEventById = async (id) => {
+  const eventId = typeof id === 'string' ? id.trim() : '';
+  if (!isValidEventId(eventId)) {
+    throw new ApiError('Event not found.', 404, 'NOT_FOUND');
+  }
+
+  let result;
+  try {
+    result = await serverFetch(`/api/events/${encodeURIComponent(eventId)}`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 400) {
+      throw new ApiError('Event not found.', 404, 'NOT_FOUND');
+    }
+    throw error;
+  }
+
+  const event = result?.event;
+  if (
+    !event ||
+    typeof event !== 'object' ||
+    Array.isArray(event) ||
+    typeof event._id !== 'string' ||
+    !event._id.trim()
+  ) {
+    throw new ApiError(
+      'Event response was invalid.',
+      502,
+      'INVALID_RESPONSE'
+    );
+  }
+
+  return event;
+};
+
 export const fetchEvents = async (query = new URLSearchParams()) => {
   const params =
     query instanceof URLSearchParams ? query : new URLSearchParams(query || {});
