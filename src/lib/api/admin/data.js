@@ -1,4 +1,16 @@
 import { ApiError, serverFetch } from "../server";
+import {
+  buildAdminBookingsApiPath,
+  normalizeAdminBookingsResponse,
+} from "@/utils/adminBookings";
+import {
+  buildAdminEventsApiPath,
+  normalizeAdminEventsResponse,
+} from "@/utils/adminEvents";
+import {
+  buildAdminPaymentsApiPath,
+  normalizeAdminPaymentsResponse,
+} from "@/utils/adminPayments";
 import { normalizeAdminStatsResponse } from "@/utils/adminStats";
 import {
   buildAdminUsersApiPath,
@@ -27,6 +39,51 @@ export const getAdminUsers = async (filters = {}) => {
   if (!data) {
     throw new ApiError(
       "Admin users response was invalid.",
+      502,
+      "INVALID_RESPONSE"
+    );
+  }
+
+  return data;
+};
+
+export const getAdminEvents = async (filters = {}) => {
+  const result = await serverFetch(buildAdminEventsApiPath(filters));
+  const data = normalizeAdminEventsResponse(result);
+
+  if (!data) {
+    throw new ApiError(
+      "Admin events response was invalid.",
+      502,
+      "INVALID_RESPONSE"
+    );
+  }
+
+  return data;
+};
+
+export const getAdminPayments = async (filters = {}) => {
+  const result = await serverFetch(buildAdminPaymentsApiPath(filters));
+  const data = normalizeAdminPaymentsResponse(result);
+
+  if (!data) {
+    throw new ApiError(
+      "Admin payments response was invalid.",
+      502,
+      "INVALID_RESPONSE"
+    );
+  }
+
+  return data;
+};
+
+export const getAdminBookings = async (filters = {}) => {
+  const result = await serverFetch(buildAdminBookingsApiPath(filters));
+  const data = normalizeAdminBookingsResponse(result);
+
+  if (!data) {
+    throw new ApiError(
+      "Admin bookings response was invalid.",
       502,
       "INVALID_RESPONSE"
     );

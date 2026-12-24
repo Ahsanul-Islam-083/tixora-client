@@ -96,6 +96,12 @@ const ADMIN_MENU = [
     href: "/dashboard/admin/events",
   },
   {
+    key: "bookings",
+    label: "Bookings",
+    icon: FaTicketAlt,
+    href: "/dashboard/admin/bookings",
+  },
+  {
     key: "payments",
     label: "Payments",
     icon: FaHistory,

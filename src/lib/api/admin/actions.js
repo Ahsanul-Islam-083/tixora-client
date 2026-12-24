@@ -3,6 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { serverMutation } from "../server";
 import {
+  getAdminBookingCancelError,
+  isValidAdminBookingId,
+  normalizeAdminBookingCancelReason,
+  normalizeAdminCancelledBookingResponse,
+} from "@/utils/adminBookings";
+import {
+  getAdminEventModerationError,
+  isValidAdminEventId,
+  normalizeAdminEventMutationResponse,
+  normalizeAdminEventRejectReason,
+} from "@/utils/adminEvents";
+import {
   getAdminUserBlockError,
   getAdminUserRoleError,
   isValidAdminUserId,
@@ -32,6 +44,24 @@ const getSuccessMessage = (result, fallback) =>
 const revalidateAdminPaths = () => {
   revalidatePath("/dashboard/admin");
   revalidatePath("/dashboard/admin/users");
+  revalidatePath("/dashboard/admin/events");
+  revalidatePath("/dashboard/admin/bookings");
+  revalidatePath("/dashboard/admin/payments");
+};
+
+const revalidateEventModerationPaths = () => {
+  revalidateAdminPaths();
+  revalidatePath("/");
+  revalidatePath("/events");
+};
+
+const revalidateAdminBookingPaths = () => {
+  revalidateAdminPaths();
+  revalidatePath("/dashboard/organizer");
+  revalidatePath("/dashboard/organizer/attendees");
+  revalidatePath("/dashboard/attendee");
+  revalidatePath("/dashboard/attendee/tickets");
+  revalidatePath("/dashboard/attendee/payments");
 };
 
 export const updateUserRole = async (id, role) => {
@@ -151,6 +181,183 @@ export const setUserBlocked = async (id, blocked) => {
       status: getErrorStatus(error) || 500,
       code: getErrorCode(error) || "REQUEST_FAILED",
       message: getAdminUserBlockError(error),
+    };
+  }
+};
+
+export const approveEvent = async (id) => {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  if (!isValidAdminEventId(normalizedId)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_ID",
+      message:
+        "This event reference is invalid. Refresh the page and try again.",
+    };
+  }
+
+  try {
+    const result = await serverMutation(
+      `/api/admin/events/${encodeURIComponent(normalizedId)}/approve`,
+      "PATCH",
+      {}
+    );
+    const event = normalizeAdminEventMutationResponse(result, {
+      expectedId: normalizedId,
+      expectedStatus: "approved",
+    });
+
+    if (!event) {
+      return {
+        ok: false,
+        status: 502,
+        code: "INVALID_RESPONSE",
+        message: getAdminEventModerationError({
+          status: 502,
+          code: "INVALID_RESPONSE",
+        }),
+      };
+    }
+
+    revalidateEventModerationPaths();
+    return {
+      ok: true,
+      message: getSuccessMessage(result, "Event approved and published."),
+      event,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: getErrorStatus(error) || 500,
+      code: getErrorCode(error) || "REQUEST_FAILED",
+      message: getAdminEventModerationError(error),
+    };
+  }
+};
+
+export const rejectEvent = async (id, reason) => {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  if (!isValidAdminEventId(normalizedId)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_ID",
+      message:
+        "This event reference is invalid. Refresh the page and try again.",
+    };
+  }
+
+  const normalizedReason = normalizeAdminEventRejectReason(reason);
+  if (!normalizedReason.ok) {
+    return {
+      ok: false,
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message: normalizedReason.message,
+    };
+  }
+
+  try {
+    const result = await serverMutation(
+      `/api/admin/events/${encodeURIComponent(normalizedId)}/reject`,
+      "PATCH",
+      normalizedReason.reason ? { reason: normalizedReason.reason } : {}
+    );
+    const event = normalizeAdminEventMutationResponse(result, {
+      expectedId: normalizedId,
+      expectedStatus: "rejected",
+    });
+
+    if (!event) {
+      return {
+        ok: false,
+        status: 502,
+        code: "INVALID_RESPONSE",
+        message: getAdminEventModerationError({
+          status: 502,
+          code: "INVALID_RESPONSE",
+        }),
+      };
+    }
+
+    revalidateEventModerationPaths();
+    return {
+      ok: true,
+      message: getSuccessMessage(result, "Event rejected."),
+      event,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: getErrorStatus(error) || 500,
+      code: getErrorCode(error) || "REQUEST_FAILED",
+      message: getAdminEventModerationError(error),
+    };
+  }
+};
+
+export const cancelAdminBooking = async (id, reason) => {
+  const normalizedId = typeof id === "string" ? id.trim() : "";
+  if (!isValidAdminBookingId(normalizedId)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "INVALID_ID",
+      message:
+        "This booking reference is invalid. Refresh the page and try again.",
+    };
+  }
+
+  const normalizedReason = normalizeAdminBookingCancelReason(reason);
+  if (normalizedReason === null) {
+    return {
+      ok: false,
+      status: 400,
+      code: "VALIDATION_ERROR",
+      message:
+        "Cancellation reasons must be 300 characters or fewer. Shorten the reason and try again.",
+    };
+  }
+
+  try {
+    const result = await serverMutation(
+      `/api/admin/bookings/${encodeURIComponent(normalizedId)}/cancel`,
+      "PATCH",
+      normalizedReason ? { reason: normalizedReason } : {}
+    );
+    const booking = normalizeAdminCancelledBookingResponse(
+      result,
+      normalizedId
+    );
+
+    if (!booking) {
+      return {
+        ok: false,
+        status: 502,
+        code: "INVALID_RESPONSE",
+        message: getAdminBookingCancelError({
+          status: 502,
+          code: "INVALID_RESPONSE",
+        }),
+      };
+    }
+
+    revalidateAdminBookingPaths();
+    return {
+      ok: true,
+      message: getSuccessMessage(
+        result,
+        "Booking cancelled and seats released by admin."
+      ),
+      booking,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      status: getErrorStatus(error) || 500,
+      code: getErrorCode(error) || "REQUEST_FAILED",
+      message: getAdminBookingCancelError(error),
     };
   }
 };
