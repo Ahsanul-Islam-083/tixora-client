@@ -170,6 +170,14 @@ export async function POST(req) {
       );
     }
 
+    if (isSubscription && user.isPremium) {
+      return errorResponse(
+        409,
+        'ALREADY_PREMIUM',
+        'Your organizer account is already Premium.'
+      );
+    }
+
     if (!isSubscription && currentRole !== 'attendee') {
       return errorResponse(
         403,
