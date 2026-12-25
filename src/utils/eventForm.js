@@ -1,25 +1,12 @@
+import {
+  EVENT_CATEGORIES,
+  EVENT_LOCATIONS,
+} from "./eventCatalog.js";
+
+export { EVENT_CATEGORIES, EVENT_LOCATIONS };
+
 const EVENT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const EVENT_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-export const EVENT_CATEGORIES = Object.freeze([
-  "Music",
-  "Tech",
-  "Sports",
-  "Arts",
-  "Business",
-  "Food",
-  "Other",
-]);
-
-export const EVENT_LOCATIONS = Object.freeze([
-  "New York",
-  "San Francisco",
-  "London",
-  "Dhaka",
-  "Tokyo",
-  "Berlin",
-  "Online",
-]);
 
 export const EVENT_LIMITS = Object.freeze({
   titleMin: 3,

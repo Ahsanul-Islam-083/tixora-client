@@ -23,7 +23,6 @@ import {
   EVENT_LOCATIONS,
   formatEventStatus,
   getMinimumEventDateInput,
-  getSafeEventBannerUrl,
   isEventDateInFuture,
 } from "@/utils/eventForm";
 import { getEventFormValues } from "@/utils/manageEvents";

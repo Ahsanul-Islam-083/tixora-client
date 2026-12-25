@@ -27,6 +27,10 @@ export default function Navbar() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
+  const menuRef = useRef(null);
+  const accountButtonRef = useRef(null);
+  const mobileMenuButtonRef = useRef(null);
+  const menuInitialFocusRef = useRef("first");
 
   const user = session?.user || null;
   const role = user?.role || "attendee";
@@ -54,31 +58,105 @@ export default function Navbar() {
   ];
 
   useEffect(() => {
+    if (!dropdownOpen) return undefined;
+
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setDropdownOpen(false);
       }
     }
 
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [dropdownOpen]);
+
+  useEffect(() => {
     function handleKeyDown(event) {
-      if (event.key === "Escape") {
+      if (event.key !== "Escape") return;
+
+      if (dropdownOpen) {
         setDropdownOpen(false);
+        accountButtonRef.current?.focus({ preventScroll: true });
+      }
+      if (mobileMenuOpen) {
         setMobileMenuOpen(false);
+        mobileMenuButtonRef.current?.focus({ preventScroll: true });
       }
     }
 
-    document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [dropdownOpen, mobileMenuOpen]);
 
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, []);
+  useEffect(() => {
+    if (!dropdownOpen) return;
+
+    const items = menuRef.current?.querySelectorAll(
+      '[role="menuitem"]:not([disabled])'
+    );
+    if (!items?.length) return;
+
+    const target =
+      menuInitialFocusRef.current === "last"
+        ? items[items.length - 1]
+        : items[0];
+    menuInitialFocusRef.current = "first";
+    target.focus({ preventScroll: true });
+  }, [dropdownOpen]);
 
   const closeMenus = () => {
     setDropdownOpen(false);
     setMobileMenuOpen(false);
+  };
+
+  const toggleAccountMenu = () => {
+    menuInitialFocusRef.current = "first";
+    setDropdownOpen((open) => !open);
+    setMobileMenuOpen(false);
+  };
+
+  const handleAccountButtonKeyDown = (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+
+    event.preventDefault();
+    menuInitialFocusRef.current = event.key === "ArrowUp" ? "last" : "first";
+    setDropdownOpen(true);
+    setMobileMenuOpen(false);
+  };
+
+  const handleMenuKeyDown = (event) => {
+    const items = Array.from(
+      menuRef.current?.querySelectorAll(
+        '[role="menuitem"]:not([disabled])'
+      ) || []
+    );
+    if (!items.length) return;
+
+    const currentIndex = items.indexOf(document.activeElement);
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      items[currentIndex < 0 ? 0 : (currentIndex + 1) % items.length].focus();
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      items[
+        currentIndex < 0
+          ? items.length - 1
+          : (currentIndex - 1 + items.length) % items.length
+      ].focus();
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      items[0].focus();
+    } else if (event.key === "End") {
+      event.preventDefault();
+      items[items.length - 1].focus();
+    }
+  };
+
+  const handleDropdownBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setDropdownOpen(false);
+    }
   };
 
   const handleSignOut = async () => {
@@ -130,16 +208,20 @@ export default function Navbar() {
               className="h-9 w-9 animate-pulse rounded-full border border-white/5 bg-white/5"
             />
           ) : user ? (
-            <div className="relative" ref={dropdownRef}>
+            <div
+              className="relative"
+              ref={dropdownRef}
+              onBlur={handleDropdownBlur}
+            >
               <button
+                ref={accountButtonRef}
                 type="button"
-                onClick={() => {
-                  setDropdownOpen((open) => !open);
-                  setMobileMenuOpen(false);
-                }}
+                onClick={toggleAccountMenu}
+                onKeyDown={handleAccountButtonKeyDown}
                 aria-label="Open account menu"
                 aria-haspopup="menu"
                 aria-expanded={dropdownOpen}
+                aria-controls="account-menu"
                 className="flex cursor-pointer items-center rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-pink-500/70"
               >
                 {user.image ? (
@@ -159,7 +241,11 @@ export default function Navbar() {
 
               {dropdownOpen && (
                 <div
+                  ref={menuRef}
+                  id="account-menu"
                   role="menu"
+                  aria-label="Account menu"
+                  onKeyDown={handleMenuKeyDown}
                   className="absolute right-0 z-50 mt-3 w-56 rounded-2xl border border-white/10 bg-slate-900/95 py-2 shadow-2xl backdrop-blur-xl"
                 >
                   <div className="mb-1.5 cursor-default border-b border-white/5 px-4 py-2.5">
@@ -219,6 +305,7 @@ export default function Navbar() {
           )}
 
           <button
+            ref={mobileMenuButtonRef}
             type="button"
             onClick={() => {
               setMobileMenuOpen((open) => !open);

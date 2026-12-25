@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useInsertionEffect, useRef } from "react";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -11,12 +11,15 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+export const getFocusableElements = (container) =>
+  Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (element) => !element.hasAttribute("hidden")
+  );
+
 export const trapDialogFocus = (event) => {
   if (event.key !== "Tab") return;
 
-  const focusable = Array.from(
-    event.currentTarget.querySelectorAll(FOCUSABLE_SELECTOR)
-  ).filter((element) => !element.hasAttribute("hidden"));
+  const focusable = getFocusableElements(event.currentTarget);
 
   if (focusable.length === 0) {
     event.preventDefault();
@@ -43,12 +46,32 @@ export const trapDialogFocus = (event) => {
 };
 
 export const useDialogBehavior = ({ onClose, isBusy = false }) => {
+  const previouslyFocusedRef = useRef(null);
+
+  useInsertionEffect(() => {
+    previouslyFocusedRef.current = document.activeElement;
+  }, []);
+
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     return () => {
       document.body.style.overflow = previousOverflow;
+      const previouslyFocused = previouslyFocusedRef.current;
+      const activeElement = document.activeElement;
+      const activeDialog =
+        activeElement instanceof Element
+          ? activeElement.closest('[role="dialog"], [role="alertdialog"]')
+          : null;
+
+      if (
+        !activeDialog &&
+        previouslyFocused instanceof HTMLElement &&
+        previouslyFocused.isConnected
+      ) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
     };
   }, []);
 

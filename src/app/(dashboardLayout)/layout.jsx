@@ -2,11 +2,73 @@
 
 import DashboardSideBar from "@/components/DashboardSidebar";
 import Logo from "@/components/Logo";
-import { useState } from "react";
+import {
+  getFocusableElements,
+  trapDialogFocus,
+} from "@/hooks/useDialogBehavior";
+import { useEffect, useRef, useState } from "react";
 import { FaBars } from "react-icons/fa";
+
+const isMobileViewport = () =>
+  window.matchMedia("(max-width: 767px)").matches;
 
 const DashboardLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const sidebarRef = useRef(null);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+
+    const aside = sidebarRef.current;
+    if (!aside || !isMobileViewport()) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const previouslyFocused = document.activeElement;
+    document.body.style.overflow = "hidden";
+
+    let frame = 0;
+    const focusDrawer = () => {
+      const closeButton = aside.querySelector(
+        'button[aria-label="Close dashboard navigation"]'
+      );
+      const target = closeButton || getFocusableElements(aside)[0];
+      if (!target) return;
+
+      const isVisible =
+        target.getClientRects().length > 0 &&
+        window.getComputedStyle(target).visibility !== "hidden";
+      if (!isVisible) {
+        frame = window.requestAnimationFrame(focusDrawer);
+        return;
+      }
+
+      target.focus({ preventScroll: true });
+    };
+    frame = window.requestAnimationFrame(focusDrawer);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.body.style.overflow = previousOverflow;
+      if (
+        previouslyFocused instanceof HTMLElement &&
+        previouslyFocused.isConnected
+      ) {
+        previouslyFocused.focus({ preventScroll: true });
+      }
+    };
+  }, [sidebarOpen]);
+
+  const handleSidebarKeyDown = (event) => {
+    if (!sidebarOpen || !isMobileViewport()) return;
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setSidebarOpen(false);
+      return;
+    }
+
+    trapDialogFocus(event);
+  };
 
   return (
     <div className="min-h-screen bg-[#080c16]">
@@ -15,6 +77,8 @@ const DashboardLayout = ({ children }) => {
           id="dashboard-sidebar"
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
+          asideRef={sidebarRef}
+          onKeyDown={handleSidebarKeyDown}
         />
 
         {sidebarOpen && (

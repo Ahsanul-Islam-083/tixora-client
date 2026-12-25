@@ -9,7 +9,6 @@ import {
   FaHistory,
   FaRedo,
   FaSearch,
-  FaTimes,
   FaTimesCircle,
 } from "react-icons/fa";
 import Pagination from "@/components/Pagination";

@@ -14,7 +14,7 @@
     "@hookform/resolvers": "^7.0.25",
     "@stripe/stripe-js": "^9.8.0",
     "better-auth": "^1.6.14",
-    "kysely": "^0.29.2",
+    "kysely": "0.28.17",
     "mongodb": "^7.2.0",
     "motion": "^12.40.0",
     "next": "^16.2.7",

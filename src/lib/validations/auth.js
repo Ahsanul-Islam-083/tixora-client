@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const AUTH_ROLES = ['attendee', 'organizer'];
+const AUTH_ROLES = ['attendee', 'organizer'];
 
 const emailField = z
   .string()

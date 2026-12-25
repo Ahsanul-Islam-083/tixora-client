@@ -115,7 +115,13 @@ const MENU_BY_ROLE = {
   admin: ADMIN_MENU,
 };
 
-const DashboardSideBar = ({ id = "dashboard-sidebar", isOpen = false, onClose }) => {
+const DashboardSideBar = ({
+  id = "dashboard-sidebar",
+  isOpen = false,
+  onClose,
+  asideRef,
+  onKeyDown,
+}) => {
   const pathname = usePathname();
   const { data: session, isPending } = useSession();
   const { signOut, isSigningOut } = useSignOut();
@@ -142,6 +148,8 @@ const DashboardSideBar = ({ id = "dashboard-sidebar", isOpen = false, onClose })
   return (
     <aside
       id={id}
+      ref={asideRef}
+      onKeyDown={onKeyDown}
       aria-label="Dashboard navigation"
       className={`fixed inset-y-0 left-0 z-50 h-screen w-64 shrink-0 border-r border-white/5 transition-[transform,visibility] duration-200 md:sticky md:top-0 md:z-40 md:visible md:translate-x-0 ${
         isOpen ? "visible translate-x-0" : "invisible -translate-x-full"

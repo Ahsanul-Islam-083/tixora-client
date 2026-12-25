@@ -1,4 +1,4 @@
-export const DEFAULT_AUTH_REDIRECT = '/';
+const DEFAULT_AUTH_REDIRECT = '/';
 
 const AUTH_PATHS = new Set(['/login', '/register']);
 const DASHBOARD_ROLES = ['attendee', 'organizer', 'admin'];

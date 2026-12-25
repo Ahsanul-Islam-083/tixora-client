@@ -2,7 +2,7 @@ export const EVENT_CATALOG_PAGE_SIZE = 9;
 export const DEFAULT_EVENT_SORT = "date_asc";
 export const EVENT_PRICE_MAX = 100000;
 
-export const EVENT_CATEGORIES = [
+export const EVENT_CATEGORIES = Object.freeze([
   "Music",
   "Tech",
   "Sports",
@@ -10,9 +10,9 @@ export const EVENT_CATEGORIES = [
   "Business",
   "Food",
   "Other",
-];
+]);
 
-export const EVENT_LOCATIONS = [
+export const EVENT_LOCATIONS = Object.freeze([
   "New York",
   "San Francisco",
   "London",
@@ -20,7 +20,7 @@ export const EVENT_LOCATIONS = [
   "Tokyo",
   "Berlin",
   "Online",
-];
+]);
 
 export const EVENT_SORT_OPTIONS = [
   { value: "date_asc", label: "Date: Soonest first" },

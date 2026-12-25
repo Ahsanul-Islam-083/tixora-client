@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
-  FaArrowRight,
   FaCalendarAlt,
   FaCheckCircle,
   FaClock,
